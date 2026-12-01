@@ -1205,7 +1205,7 @@ document.addEventListener("DOMContentLoaded", () => {
         },
         "error-callback"() {
           checkoutTurnstileToken = "";
-          checkoutError.textContent = "No se pudo cargar la verificación anti-robots.";
+          checkoutError.textContent = "No se pudo cargar la verificación anti-robots. Revisa que hypefriendscr.com esté permitido en Cloudflare Turnstile.";
           updateCheckoutSubmit();
         },
       });

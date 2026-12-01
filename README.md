@@ -11,7 +11,7 @@ Los productos del sitio se inicializan en `web_store_catalog` con los precios y 
 ## Configuración y despliegue
 
 1. En el proyecto financiero de Supabase, ejecuta primero `supabase.sql` y después `supabase-web-orders.sql`, que se encuentra en el repositorio financiero `HYPEFRIENDS-BUSINESS`. La segunda migración crea el catálogo inicial, el historial, las tablas de compras, los permisos RLS, las reservas por compra y el bucket privado de comprobantes.
-2. Crea un sitio en Cloudflare Turnstile para `dylaangc.github.io`. Copia su clave pública en el `meta[name="turnstile-site-key"]` de `index.html`.
+2. Configura Cloudflare Turnstile para los hostnames `hypefriendscr.com` y `dylaangc.github.io`. Copia su clave pública en el `meta[name="turnstile-site-key"]` de `index.html`; el hostname de producción debe estar permitido para que el CAPTCHA cargue en la tienda.
 3. En Supabase Dashboard → **Project Settings → Edge Functions → Secrets**, configura:
    - `TURNSTILE_SECRET_KEY`: clave secreta del sitio Turnstile.
    - `WEB_ORDER_SHIPPING_GAM_CRC`: `2000` para entrega dentro del GAM.
@@ -19,7 +19,7 @@ Los productos del sitio se inicializan en `web_store_catalog` con los precios y 
    - Las compras superiores a `₡50.000` reciben envío gratis; el umbral estricto se valida en la Edge Function.
    - `WEB_ORDER_BANK_DETAILS`: instrucciones de transferencia bancaria, si la habilitas.
    - `WEB_ORDER_SINPE_PHONE`: número SINPE Móvil del negocio, si lo habilitas.
-   - `ALLOWED_ORIGINS`: opcional, lista separada por comas de orígenes de preview autorizados; `https://dylaangc.github.io` ya está permitido.
+   - `ALLOWED_ORIGINS`: opcional, lista separada por comas de orígenes de preview autorizados; `https://hypefriendscr.com` y `https://dylaangc.github.io` ya están permitidos.
 
    Supabase proporciona `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` automáticamente al ejecutar Edge Functions. No copies la clave `service_role` a la tienda, al repositorio ni al frontend. Configura secretos solo desde el dashboard o un gestor de secretos, nunca como variables públicas `VITE_*`/`NEXT_PUBLIC_*`.
 4. Instala Supabase CLI, enlaza el directorio `supabase/` con el proyecto financiero (`supabase link --project-ref ynowgseafcpcfgvsmkub`) y despliega las funciones desde este repositorio con `supabase functions deploy create-web-order` y `supabase functions deploy send-web-order-push`. El checkout público exige un origen permitido y una verificación Turnstile válida antes de crear pedidos. El emisor push desactiva la verificación JWT del gateway porque recibe webhooks de base de datos; en su lugar, exige el secreto `x-webhook-secret`.
