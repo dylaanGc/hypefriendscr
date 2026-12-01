@@ -2236,7 +2236,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
       toast(
-        "DROP 001 YA ESTÁ DISPONIBLE"
+        "DROP YA ESTÁ DISPONIBLE"
       );
 
     }
