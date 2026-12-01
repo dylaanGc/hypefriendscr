@@ -1090,7 +1090,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <p>Realiza tu pago utilizando los siguientes datos:</p>
 
           <p><strong>Número SINPE:</strong><br>
-          6329-4571</p>
+          6226-6031</p>
 
           <p><strong>Titular:</strong><br>
           DYLAN JOSUE RIOS HERNANDEZ</p>
