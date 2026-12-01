@@ -1093,7 +1093,7 @@ document.addEventListener("DOMContentLoaded", () => {
           6329-4571</p>
 
           <p><strong>Titular:</strong><br>
-          ANTHONY GERARDO MENDEZ LORIA</p>
+          DYLAN JOSUE RIOS HERNANDEZ</p>
 
           <p class="checkout-helper">
             Una vez realizado el pago, puedes adjuntar el comprobante
