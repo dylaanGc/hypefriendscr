@@ -235,10 +235,7 @@ document.addEventListener("DOMContentLoaded", () => {
      HORA DE COSTA RICA (-06:00)
   */
 
-  const DROP_DATE =
-    new Date(
-      "2026-11-29T18:00:00-06:00"
-    ).getTime();
+  let DROP_DATE = 0;
 
 
   /*
@@ -266,7 +263,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function dropIsLive() {
 
-    return Date.now() >= DROP_DATE;
+    return DROP_DATE > 0 && Date.now() >= DROP_DATE;
 
   }
 
@@ -402,6 +399,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const checkoutSubmit = document.getElementById("checkoutSubmit");
   const checkoutQuote = document.getElementById("checkoutQuote");
   const catalogSyncStatus = document.getElementById("catalogSyncStatus");
+  const dropReminderModal = document.getElementById("dropReminderModal");
+  const dropReminderForm = document.getElementById("dropReminderForm");
+  const dropReminderError = document.getElementById("dropReminderError");
+  const dropReminderSubmit = document.getElementById("dropReminderSubmit");
+  let dropReminderTurnstileId = null;
+  let dropReminderTurnstileToken = "";
+  let dropReminderBusy = false;
   const checkoutEndpoint = `${document.querySelector('meta[name="supabase-url"]')?.content.replace(/\/+$/, "")}/functions/v1/create-web-order`;
   const supabasePublishableKey = document.querySelector('meta[name="supabase-publishable-key"]')?.content.trim() || "";
   const turnstileSiteKey = document.querySelector('meta[name="turnstile-site-key"]')?.content.trim() || "";
@@ -1045,6 +1049,153 @@ document.addEventListener("DOMContentLoaded", () => {
     return result;
   }
 
+  function applyDropSettings(settings) {
+    const previousDate = DROP_DATE;
+    const timestamp = Date.parse(settings?.drop_available_at || "");
+    DROP_DATE = Number.isFinite(timestamp) ? timestamp : 0;
+    if (previousDate !== DROP_DATE) dropReleased = false;
+
+    const title = document.getElementById("dropTitle");
+    const status = document.getElementById("dropStatus");
+    const countdownElement = document.querySelector(".countdown");
+    const notifyButton = document.getElementById("notifyBtn");
+    const dropName = settings?.drop_name || "HYPEFRIENDS DROP";
+    const imageUrl = typeof settings?.drop_image_url === "string"
+      ? settings.drop_image_url.trim()
+      : "";
+    if (title) title.textContent = dropName;
+    if (status) status.textContent = dropIsLive() ? "DISPONIBLE AHORA" : "PRÓXIMAMENTE";
+    for (const image of [
+      document.getElementById("dropImage"),
+      document.getElementById("dropEditorialImage"),
+    ]) {
+      if (!image) continue;
+      image.src = imageUrl || image.dataset.fallbackSrc;
+      image.alt = dropName;
+    }
+    if (countdownElement) {
+      countdownElement.hidden = !DROP_DATE;
+      countdownElement.dataset.date = DROP_DATE ? new Date(DROP_DATE).toISOString() : "";
+    }
+    if (notifyButton) notifyButton.disabled = !DROP_DATE;
+    countdown();
+  }
+
+  function openDropReminder() {
+    if (!DROP_DATE) {
+      toast("EL PRÓXIMO DROP AÚN NO TIENE FECHA");
+      return;
+    }
+    if (dropIsLive()) {
+      document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
+      toast("EL DROP YA ESTÁ DISPONIBLE");
+      return;
+    }
+    closePanels();
+    dropReminderModal.classList.add("open");
+    dropReminderModal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("modal-open");
+    dropReminderError.textContent = "";
+    dropReminderSubmit.disabled = true;
+    dropReminderTurnstileToken = "";
+    prepareDropReminderTurnstile();
+    document.getElementById("dropReminderEmail").focus();
+  }
+
+  function closeDropReminder() {
+    dropReminderModal.classList.remove("open");
+    dropReminderModal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("modal-open");
+    if (dropReminderTurnstileId !== null && window.turnstile) {
+      window.turnstile.reset(dropReminderTurnstileId);
+    }
+    dropReminderTurnstileToken = "";
+  }
+
+  function prepareDropReminderTurnstile() {
+    if (!turnstileSiteKey) {
+      dropReminderError.textContent = "No se pudo cargar la verificación anti-robots.";
+      return;
+    }
+    const widget = document.getElementById("dropReminderTurnstile");
+    const renderWidget = () => {
+      if (!window.turnstile) return false;
+      if (dropReminderTurnstileId !== null) {
+        window.turnstile.reset(dropReminderTurnstileId);
+        dropReminderTurnstileToken = "";
+        dropReminderSubmit.disabled = true;
+        return true;
+      }
+      dropReminderTurnstileId = window.turnstile.render(widget, {
+        sitekey: turnstileSiteKey,
+        action: "drop_reminder",
+        callback(token) {
+          dropReminderTurnstileToken = token;
+          dropReminderError.textContent = "";
+          dropReminderSubmit.disabled = false;
+        },
+        "expired-callback"() {
+          dropReminderTurnstileToken = "";
+          dropReminderSubmit.disabled = true;
+        },
+        "error-callback"() {
+          dropReminderTurnstileToken = "";
+          dropReminderSubmit.disabled = true;
+          dropReminderError.textContent = "No se pudo cargar la verificación anti-robots. Recarga la página.";
+        },
+      });
+      return true;
+    };
+    if (renderWidget()) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (renderWidget() || attempts >= 40) {
+        window.clearInterval(timer);
+        if (attempts >= 40 && !window.turnstile) {
+          dropReminderError.textContent = "No se pudo cargar Cloudflare Turnstile. Recarga la página.";
+        }
+      }
+    }, 250);
+  }
+
+  async function submitDropReminder(event) {
+    event.preventDefault();
+    if (dropReminderBusy) return;
+    const email = document.getElementById("dropReminderEmail").value.trim();
+    if (!document.getElementById("dropReminderConsent").checked) {
+      dropReminderError.textContent = "Acepta recibir un correo con el aviso del lanzamiento.";
+      return;
+    }
+    if (!dropReminderTurnstileToken) {
+      dropReminderError.textContent = "Completa la verificación anti-robots.";
+      return;
+    }
+    dropReminderBusy = true;
+    dropReminderSubmit.disabled = true;
+    dropReminderError.textContent = "";
+    try {
+      await callCheckoutApi({
+        action: "remind",
+        email,
+        consent: true,
+        turnstileToken: dropReminderTurnstileToken,
+      });
+      closeDropReminder();
+      dropReminderForm.reset();
+      toast("LISTO, TE AVISAREMOS POR CORREO");
+    } catch (error) {
+      dropReminderError.textContent = error.message;
+      dropReminderTurnstileToken = "";
+      if (dropReminderTurnstileId !== null && window.turnstile) {
+        window.turnstile.reset(dropReminderTurnstileId);
+      }
+    } finally {
+      dropReminderBusy = false;
+      dropReminderSubmit.disabled = !dropReminderTurnstileToken;
+    }
+  }
+
   function cartLines() {
     return cart.map(item => ({
       id: Number(item.id),
@@ -1348,6 +1499,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (catalogSyncStatus) catalogSyncStatus.textContent = "Sincronizando inventario…";
     try {
       const response = await callCheckoutApi({ action: "catalog" });
+      applyDropSettings(response.dropSettings);
       const syncedProducts = [];
       for (const remoteProduct of response.products || []) {
         const imageUrl = typeof remoteProduct.image_url === "string"
@@ -2014,43 +2166,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     notifyBtn.addEventListener(
       "click",
-      () => {
-
-        if (dropIsLive()) {
-
-          /*
-             Si ya llegó la fecha,
-             llevamos al usuario al catálogo.
-          */
-
-          const catalog =
-            document.getElementById(
-              "catalogo"
-            );
-
-
-          if (catalog) {
-
-            catalog.scrollIntoView({
-              behavior: "smooth"
-            });
-
-          }
-
-          toast(
-            "DROP 001 DISPONIBLE AHORA"
-          );
-
-          return;
-
-        }
-
-
-        toast(
-          "TE AVISAREMOS DEL PRÓXIMO DROP"
-        );
-
-      }
+      openDropReminder
     );
 
   }
@@ -2106,6 +2222,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   checkoutForm.addEventListener("submit", submitCheckout);
+  dropReminderForm.addEventListener("submit", submitDropReminder);
+  document.getElementById("dropReminderClose").addEventListener("click", closeDropReminder);
   document.getElementById("checkoutClose").addEventListener("click", closeCheckout);
   document.getElementById("checkoutBack").addEventListener("click", closeCheckout);
   document.getElementById("checkoutDone").addEventListener("click", closeCheckout);
@@ -2114,8 +2232,12 @@ document.addEventListener("DOMContentLoaded", () => {
   checkoutModal.addEventListener("click", event => {
     if (event.target === checkoutModal) closeCheckout();
   });
+  dropReminderModal.addEventListener("click", event => {
+    if (event.target === dropReminderModal) closeDropReminder();
+  });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && checkoutModal.classList.contains("open")) closeCheckout();
+    if (event.key === "Escape" && dropReminderModal.classList.contains("open")) closeDropReminder();
   });
 
 
@@ -2150,6 +2272,13 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById(
         "minutes"
       );
+
+    if (!DROP_DATE) {
+      if (days) days.textContent = "00";
+      if (hours) hours.textContent = "00";
+      if (minutes) minutes.textContent = "00";
+      return;
+    }
 
 
     /* ==================================================

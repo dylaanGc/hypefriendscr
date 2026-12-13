@@ -35,7 +35,7 @@
 
   <link
     rel="stylesheet"
-    href="styles.css"
+    href="styles.css?v=33"
   />
 </head>
 
@@ -291,6 +291,8 @@
 
     <img
       src="./img/drop-002.jpeg"
+      data-fallback-src="./img/drop-002.jpeg"
+      id="dropEditorialImage"
       alt="DROP 002"
     >
 
@@ -349,17 +351,19 @@
   <div class="drop-image drop-one">
     <img
       src="img/drop-002.jpeg"
+      data-fallback-src="img/drop-002.jpeg"
+      id="dropImage"
       alt="HYPEFRIENDS DROP 002"
     >
   </div>
 
   <div class="drop-info">
 
-            <p class="drop-status">
+            <p class="drop-status" id="dropStatus">
               PRÓXIMAMENTE
             </p>
 
-            <h3>
+            <h3 id="dropTitle">
               HYPEFRIENDS DROP 002
             </h3>
 
@@ -370,7 +374,7 @@
 
             <div
               class="countdown"
-              data-date="2026-11-28T18:00:00-06:00"
+              hidden
             >
 
               <div>
@@ -395,6 +399,7 @@
               class="btn outline"
               id="notifyBtn"
               type="button"
+              disabled
             >
               RECORDARME
             </button>
@@ -797,6 +802,32 @@
       </div>
     </section>
 
+    <section
+      class="drop-reminder-modal"
+      id="dropReminderModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dropReminderTitle"
+      aria-hidden="true"
+    >
+      <div class="drop-reminder-card">
+        <button class="drop-reminder-close" id="dropReminderClose" type="button" aria-label="Cerrar">×</button>
+        <p class="eyebrow">HYPEFRIENDS</p>
+        <h2 id="dropReminderTitle">Recibe el aviso del lanzamiento</h2>
+        <p class="drop-reminder-copy">Te enviaremos un correo cuando este drop esté disponible.</p>
+        <form id="dropReminderForm" class="drop-reminder-form">
+          <label for="dropReminderEmail">Correo electrónico</label>
+          <input id="dropReminderEmail" type="email" maxlength="320" autocomplete="email" required>
+          <label class="drop-reminder-consent">
+            <input id="dropReminderConsent" type="checkbox" required>
+            Acepto recibir un correo con el aviso de este lanzamiento.
+          </label>
+          <div id="dropReminderTurnstile"></div>
+          <p id="dropReminderError" class="drop-reminder-error" role="status" aria-live="polite"></p>
+          <button id="dropReminderSubmit" class="btn dark" type="submit" disabled>AVÍSENME POR CORREO</button>
+        </form>
+      </div>
+    </section>
 
     <div id="cartItems"></div>
 
@@ -939,7 +970,7 @@
        JAVASCRIPT
   ========================================== -->
 
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=33"></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 
 </body>
